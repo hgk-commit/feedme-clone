@@ -49,12 +49,20 @@ export async function extractFromUrl(raw: string): Promise<ExtractResult> {
     };
   }
 
-  const html = await res.text();
   const finalUrl = res.url || url.href;
-  const { document } = parseHTML(html);
-  const result = await Defuddle(document as unknown as Document, finalUrl, {
-    markdown: true,
-  });
+  let result: Awaited<ReturnType<typeof Defuddle>>;
+  try {
+    const { document } = parseHTML(await res.text());
+    result = await Defuddle(document as unknown as Document, finalUrl, {
+      markdown: true,
+    });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    return {
+      kind: "fetch-failed",
+      status: timedOut ? "15초 안에 응답이 없음" : "본문을 읽는 중 오류",
+    };
+  }
 
   const content = (result.content ?? "").trim();
   if (!content) return { kind: "empty" };
